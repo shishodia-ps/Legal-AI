@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  db:
+    image: ankane/pgvector:latest 
+    container_name: legal-ai-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: legal_ai
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  pipeline_worker:
+    build:
+      context: ./services/pipeline_worker
+      dockerfile: Dockerfile
+    container_name: legal-ai-pipeline
+    restart: unless-stopped
+    environment:
+      # AI Provider Keys
+      LLAMA_CLOUD_API_KEY: "${LLAMA_CLOUD_API_KEY}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY}"
+      # Pipeline Settings
+      AI_MOCK_MODE: "${AI_MOCK_MODE:-true}"
+      MAX_CONCURRENT: "4"
+      LLM_MODEL: "gpt-4o-mini"
+      RETRY_ATTEMPTS: "3"
+      # Server Settings
+      HOST: "0.0.0.0"
+      PORT: "8001"
+    ports:
+      - "8001:8001"
+    volumes:
+      - pipeline_data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: legal-ai-app
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@db:5432/legal_ai?schema=public"
+      NEXTAUTH_URL: "http://localhost:3000"
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET:-your-secret-key-change-in-production}"
+      # Pipeline Worker
+      PIPELINE_WORKER_URL: "http://pipeline_worker:8001"
+      # AI Provider Keys (for direct API calls if needed)
+      OPENAI_API_KEY: "${OPENAI_API_KEY}"
+      AI_MOCK_MODE: "${AI_MOCK_MODE:-true}"
+      DEMO_MODE: "${DEMO_MODE:-true}"
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      pipeline_worker:
+        condition: service_started
+    volumes:
+      - uploads:/app/uploads
+      - pipeline_data:/app/data:ro  # Read-only access to pipeline data
+
+volumes:
+  postgres_data:
+  uploads:
+  pipeline_data:

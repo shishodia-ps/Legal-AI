@@ -1,0 +1,19 @@
+# Core dependencies
+redis>=5.0.0
+psycopg2-binary>=2.9.0
+python-dotenv>=1.0.0
+
+# LlamaCloud and AI Pipeline
+llama-cloud-services>=0.6.0
+llama-index-core>=0.12.0
+openai>=1.0.0
+
+# PageIndex dependencies
+tiktoken>=0.7.0
+pyyaml>=6.0.1
+PyPDF2>=3.0.0
+pymupdf>=1.23.0
+
+# Utilities
+tenacity>=8.0.0
+tqdm>=4.65.0
